@@ -1,0 +1,18 @@
+# Development tooling for q2-eskape, added on top of an official
+# QIIME 2 environment. Supported releases: 2024.10 (amplicon distribution)
+# and 2026.10 (main rachis-qiime2 distribution).
+#
+#   wget https://raw.githubusercontent.com/qiime2/distributions/refs/heads/dev/2026.10/qiime2/released/rachis-qiime2-linux-64-conda.yml
+#   conda env create -n q2-eskape --file rachis-qiime2-linux-64-conda.yml
+#   conda env update -n q2-eskape --file environment.yml
+#   conda activate q2-eskape
+#   pip install -e . --no-deps
+#   qiime dev refresh-cache
+name: q2-eskape
+channels:
+  - conda-forge
+dependencies:
+  - pytest
+  - pytest-cov
+  - flake8
+  - pip

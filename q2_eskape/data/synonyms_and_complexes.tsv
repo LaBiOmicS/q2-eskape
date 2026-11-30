@@ -1,0 +1,35 @@
+alias	canonical_taxon	eskape_group	category	note
+Enterobacter cloacae	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter cloacae complex	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter hormaechei	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter asburiae	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter kobei	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter ludwigii	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter roggenkampii	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter bugandensis	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter dissolvens	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter xiangfangensis	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter hoffmannii	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter muelleri	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter nimipressuralis	Enterobacter cloacae	Enterobacter_spp	species_complex	EUCAST Enterobacter cloacae complex (Table 1)
+Enterobacter aerogenes	Enterobacter cloacae	Enterobacter_spp	synonym	Historical name of Klebsiella aerogenes; same EUCAST AmpC profile (12 classes)
+Klebsiella pneumoniae	Klebsiella pneumoniae	Klebsiella_pneumoniae	target_species	EUCAST Klebsiella pneumoniae complex (Table 1)
+Klebsiella pneumoniae complex	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	EUCAST Klebsiella pneumoniae complex (Table 1)
+Klebsiella ozaenae	Klebsiella pneumoniae	Klebsiella_pneumoniae	synonym	Subspecies of Klebsiella pneumoniae (subsp. ozaenae)
+Klebsiella rhinoscleromatis	Klebsiella pneumoniae	Klebsiella_pneumoniae	synonym	Subspecies of Klebsiella pneumoniae (subsp. rhinoscleromatis)
+Klebsiella quasipneumoniae	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	EUCAST Klebsiella pneumoniae complex (Table 1); indistinguishable on short 16S
+Klebsiella variicola	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	EUCAST Klebsiella pneumoniae complex (Table 1); indistinguishable on short 16S
+Klebsiella quasivariicola	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	EUCAST Klebsiella pneumoniae complex (Table 1); indistinguishable on short 16S
+Klebsiella africana	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	EUCAST Klebsiella pneumoniae complex (Table 1); indistinguishable on short 16S
+Klebsiella africanensis	Klebsiella pneumoniae	Klebsiella_pneumoniae	species_complex	Synonym of Klebsiella africana in EUCAST K. pneumoniae complex
+Acinetobacter baumannii	Acinetobacter baumannii	Acinetobacter_baumannii	target_species	EUCAST Acinetobacter baumannii group (Table 2)
+Acinetobacter baumannii complex	Acinetobacter baumannii	Acinetobacter_baumannii	species_complex	EUCAST Acinetobacter baumannii group (Table 2)
+Acinetobacter pittii	Acinetobacter baumannii	Acinetobacter_baumannii	species_complex	EUCAST A. baumannii-pittii-nosocomialis group (Table 2); identical 18-class profile
+Acinetobacter nosocomialis	Acinetobacter baumannii	Acinetobacter_baumannii	species_complex	EUCAST A. baumannii-pittii-nosocomialis group (Table 2); identical 18-class profile
+Acinetobacter calcoaceticus	Acinetobacter baumannii	Acinetobacter_baumannii	species_complex	Member of A. baumannii-calcoaceticus complex (16S-indistinguishable)
+Pseudomonas aeruginosa	Pseudomonas aeruginosa	Pseudomonas_aeruginosa	target_species	EUCAST Pseudomonas aeruginosa (Table 2)
+Enterococcus faecium	Enterococcus faecium	Enterococcus_faecium	target_species	EUCAST Enterococcus faecium (Table 4)
+Streptococcus faecium	Enterococcus faecium	Enterococcus_faecium	synonym	Historical basionym of Enterococcus faecium
+Staphylococcus aureus	Staphylococcus aureus	Staphylococcus_aureus	target_species	EUCAST Staphylococcus aureus (Table 4)
+Escherichia coli	Escherichia coli	Escherichia_coli	target_species	EUCAST Enterobacterales baseline (Table 1; ESKAPEE mode)
+Escherichia-Shigella	Escherichia	Escherichia_coli	genus_synonym	SILVA composite genus (cannot separate Escherichia from Shigella on 16S)

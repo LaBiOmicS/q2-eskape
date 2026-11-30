@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use q2-eskape or the ESKAPE Burden Index (EBI) in your research, please cite it as below, together with the EUCAST and AMR sources of the weights (see README.md, Citations)."
+title: "q2-eskape: ESKAPE Burden Index (EBI) for 16S rRNA data in QIIME 2"
+version: 2026.10.0
+# Set to the tag date when the release is tagged
+date-released: 2026-11-30
+url: "https://labiomics.github.io/q2-eskape/"
+repository-code: "https://github.com/LaBiOmicS/q2-eskape"
+license: MIT
+type: software
+authors:
+  - name: "LaBiOmicS — Laboratory of Bioinformatics and Omics Sciences, University of Mogi das Cruzes"
+    website: "https://github.com/LaBiOmicS"
+# TODO-AUTHOR: add the Zenodo concept DOI after the first deposit
+# identifiers:
+#   - type: doi
+#     value: "10.5281/zenodo.[TODO]"
+keywords:
+  - qiime2
+  - microbiome
+  - 16S-rRNA-amplicon
+  - ESKAPE
+  - antimicrobial-resistance
+  - EUCAST
+  - built-environment
+  - bioinformatics

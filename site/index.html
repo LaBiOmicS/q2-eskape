@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>q2-eskape</title>
+<meta name="description" content="q2-eskape is a QIIME 2 plugin that turns 16S rRNA data into the ESKAPE Burden Index (EBI): the abundance of the ESKAPE priority pathogens weighted by EUCAST intrinsic resistance and attenuated for genus-only taxonomy.">
+<meta property="og:title" content="q2-eskape">
+<meta property="og:description" content="The ESKAPE Burden Index for 16S rRNA data: ESKAPE abundance weighted by EUCAST intrinsic resistance, as a QIIME 2 plugin.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://labiomics.github.io/q2-eskape/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23261a2e'/%3E%3Crect x='6' y='18' width='5' height='8' rx='1.5' fill='%23e9a23b'/%3E%3Crect x='13.5' y='12' width='5' height='14' rx='1.5' fill='%23e5674c'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%23c2362a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f5f2;
+  --paper: #fffdfb;
+  --ink: #1e1a24;
+  --ink-2: #463f4e;
+  --muted: #736a7a;
+  --line: #e4ded8;
+  --line-2: #eee9e3;
+  --acc: #b2351f;
+  --acc-ink: #8c2614;
+  --acc-soft: #f8e3dc;
+  --amber: #b86a0c;
+  --amber-soft: #f9ebd6;
+  --dark: #1b1420;
+  --dark-2: #251c2b;
+  --dark-line: #3a2e41;
+  --dark-text: #ece4ee;
+  --dark-muted: #a596ab;
+  --term-acc: #f2876b;
+  --term-amber: #f2b04a;
+  --term-ok: #7fd1b4;
+  --bar-sp: #b2351f;
+  --bar-ge: #e9a68f;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(30,26,36,.05), 0 8px 24px -12px rgba(30,26,36,.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141016; --paper: #1c171f; --ink: #ede6ef; --ink-2: #c9bfcd; --muted: #9a8fa0;
+    --line: #2f2734; --line-2: #261f2a; --acc: #f08466; --acc-ink: #f6a68e; --acc-soft: #3a1d17;
+    --amber: #f0a64b; --amber-soft: #36260f; --dark: #0d0a10; --dark-2: #17121b;
+    --dark-line: #2e2534; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+    --bar-sp: #f08466; --bar-ge: #7e4537;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141016; --paper: #1c171f; --ink: #ede6ef; --ink-2: #c9bfcd; --muted: #9a8fa0;
+  --line: #2f2734; --line-2: #261f2a; --acc: #f08466; --acc-ink: #f6a68e; --acc-soft: #3a1d17;
+  --amber: #f0a64b; --amber-soft: #36260f; --dark: #0d0a10; --dark-2: #17121b;
+  --dark-line: #2e2534; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.6);
+  --bar-sp: #f08466; --bar-ge: #7e4537;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+a { color: var(--acc); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--acc-ink); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+code, pre, .mono { font-family: var(--mono); }
+code { font-size: .86em; background: var(--line-2); padding: .12em .4em; border-radius: 5px; color: var(--ink); }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 720px) { .wrap { padding: 0 28px; } }
+
+/* ---------- Navigation ---------- */
+.nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(140%) blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.nav.scrolled { border-bottom-color: var(--line); }
+.nav .wrap { display: flex; align-items: center; height: 60px; gap: 20px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: -.01em; font-size: 1.02rem; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.brand small { font: 500 .72rem var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+.nav-links { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+.nav-links a { color: var(--ink-2); text-decoration: none; font-size: .93rem; font-weight: 500; }
+.nav-links a:hover { color: var(--ink); }
+.nav-links .pill { color: var(--paper); background: var(--ink); padding: 7px 14px; border-radius: 9px; }
+.nav-links .pill:hover { color: var(--paper); opacity: .9; }
+.icon-btn { background: none; border: 1px solid var(--line); border-radius: 9px; width: 36px; height: 36px; display: grid; place-items: center; color: var(--ink-2); cursor: pointer; }
+.icon-btn svg { width: 17px; height: 17px; }
+@media (max-width: 900px) { .nav-links a.opt { display: none; } }
+@media (max-width: 480px) { .nav .wrap, .nav-links { gap: 10px; } .nav-links .pill { padding: 7px 11px; } .brand small { display: none; } }
+
+/* ---------- Hero ---------- */
+.hero { position: relative; padding: 64px 0 56px; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 22px 22px; mask-image: linear-gradient(to bottom, rgba(0,0,0,.55), transparent 85%); -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.55), transparent 85%); pointer-events: none; }
+.hero .wrap { position: relative; display: grid; gap: 44px; grid-template-columns: 1fr; align-items: center; }
+.hero .wrap > * { min-width: 0; }
+@media (min-width: 980px) { .hero .wrap { grid-template-columns: 1fr 1.02fr; } .hero { padding: 88px 0 80px; } }
+.kicker { display: inline-flex; align-items: center; gap: 10px; font: 500 .8rem var(--mono); color: var(--acc-ink); background: var(--acc-soft); border-radius: 999px; padding: 5px 12px 5px 6px; }
+.kicker b { background: var(--acc); color: #fff; font-weight: 600; border-radius: 999px; padding: 1px 8px; }
+:root[data-theme="dark"] .kicker b { color: #2a0d07; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kicker b { color: #2a0d07; } }
+.hero h1 { text-wrap: balance; font-size: clamp(2.2rem, 5vw, 3.5rem); line-height: 1.06; letter-spacing: -.035em; margin: 20px 0 18px; font-weight: 700; }
+.hero h1 .hl { color: var(--acc); }
+.lede { font-size: clamp(1.05rem, 2vw, 1.18rem); color: var(--ink-2); margin: 0 0 30px; max-width: 34em; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: .96rem; text-decoration: none; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+.btn:hover { border-color: var(--ink-2); color: var(--ink); }
+.btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+.btn.primary:hover { background: var(--acc-ink); color: #fff; }
+:root[data-theme="dark"] .btn.primary, :root[data-theme="dark"] .btn.primary:hover { color: #2a0d07; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary, :root:not([data-theme="light"]) .btn.primary:hover { color: #2a0d07; } }
+.btn svg { width: 17px; height: 17px; }
+.pipcmd { margin-top: 22px; display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; font: .86rem var(--mono); color: var(--ink-2); border: 1px dashed var(--line); padding: 8px 8px 8px 14px; border-radius: 10px; max-width: 100%; }
+.pipcmd span { white-space: normal; overflow-wrap: break-word; line-height: 1.5; min-width: 0; }
+.pipcmd .dollar { color: var(--muted); user-select: none; }
+
+/* Terminal */
+.term { background: var(--dark); color: var(--dark-text); border-radius: 16px; box-shadow: 0 30px 60px -30px rgba(27,20,32,.55), 0 0 0 1px var(--dark-line); overflow: hidden; min-width: 0; }
+.term-bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--dark-line); background: var(--dark-2); }
+.term-bar i { width: 11px; height: 11px; border-radius: 50%; background: #4a3b52; }
+.term-bar span { margin-left: 10px; font: .78rem var(--mono); color: var(--dark-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.term pre { margin: 0; padding: 18px 20px 20px; font: .8rem/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .term pre { font-size: .72rem; padding: 14px 14px 16px; } }
+.term .p { color: var(--dark-muted); }
+.term .cmd { color: #fff; }
+.term .dim { color: var(--dark-muted); }
+.term .r { color: var(--term-acc); }
+.term .a { color: var(--term-amber); }
+.term .g { color: var(--term-ok); }
+.term-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 18px; }
+.term-foot span { font: .74rem var(--mono); color: var(--dark-muted); border: 1px solid var(--dark-line); border-radius: 6px; padding: 2px 8px; }
+
+/* ---------- Stats ---------- */
+.stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--paper); }
+.stats .wrap { display: grid; grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 760px) { .stats .wrap { grid-template-columns: repeat(4, 1fr); } }
+.stat { padding: 26px 8px 24px; border-left: 1px solid var(--line); padding-left: 20px; }
+.stat:nth-child(odd) { border-left: 0; padding-left: 0; }
+@media (min-width: 760px) { .stat:nth-child(odd) { border-left: 1px solid var(--line); padding-left: 20px; } .stat:first-child { border-left: 0; padding-left: 0; } }
+@media (max-width: 759px) { .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
+.stat b { font-variant-numeric: tabular-nums; display: block; font-size: 2.1rem; line-height: 1.1; letter-spacing: -.03em; font-weight: 700; }
+.stat span { color: var(--muted); font-size: .92rem; }
+
+/* ---------- Sections ---------- */
+section { padding: 84px 0; }
+section + section { border-top: 1px solid var(--line); }
+.sec-head { display: grid; gap: 10px; margin-bottom: 40px; max-width: 760px; }
+.label { font: 600 .76rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+.sec-head h2 { text-wrap: balance; font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.15; letter-spacing: -.025em; margin: 0; }
+.sec-head p { margin: 0; color: var(--ink-2); font-size: 1.06rem; }
+
+/* Formula */
+.formula-grid { display: grid; gap: 28px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 900px) { .formula-grid { grid-template-columns: 1fr 1fr; gap: 44px; } }
+.figure { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 26px 24px 18px; box-shadow: var(--shadow); min-width: 0; margin: 0; }
+.figure .cap { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; border-top: 1px solid var(--line-2); margin-top: 14px; padding-top: 14px; font-size: .88rem; color: var(--muted); }
+.eq { font: 500 clamp(1.05rem, 2.6vw, 1.45rem)/1.5 var(--mono); text-align: center; padding: 14px 0 18px; overflow-wrap: anywhere; }
+.eq .s { font-size: 1.5em; vertical-align: -.12em; color: var(--muted); }
+.eq sub { font-size: .6em; }
+.eq .t1 { color: var(--amber); }
+.eq .t2 { color: var(--acc); }
+.eq .t3 { color: var(--ink-2); text-decoration: underline dotted; text-underline-offset: 5px; }
+.terms { list-style: none; padding: 0; margin: 0; display: grid; border-top: 1px solid var(--line); }
+.terms li { display: grid; grid-template-columns: 4.4rem 1fr; gap: 4px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.terms li > div { min-width: 0; }
+.terms code { background: none; padding: 0; font-weight: 600; font-size: .92rem; }
+.terms .c1 { color: var(--amber); } .terms .c2 { color: var(--acc); } .terms .c3 { color: var(--ink-2); }
+.terms span { color: var(--ink-2); font-size: .95rem; }
+
+/* Outputs list */
+.outputs { margin: 36px 0 0; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
+.out { display: grid; grid-template-columns: 1fr; gap: 4px 24px; padding: 16px 20px; border-bottom: 1px solid var(--line-2); }
+.out:last-child { border-bottom: 0; }
+@media (min-width: 760px) { .out { grid-template-columns: 15rem 1fr; padding: 16px 24px; } }
+.out dt { display: grid; gap: 2px; margin: 0; }
+.out dt b { font: 600 .9rem var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.out dt span { font-size: .84rem; color: var(--muted); }
+.out dd { margin: 0; color: var(--ink-2); font-size: .96rem; min-width: 0; }
+.fineprint { font-size: .87rem; color: var(--muted); margin: 14px 2px 0; }
+
+/* Weights chart */
+.wchart { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px 16px; box-shadow: var(--shadow); }
+.w-head, .w-row, .w-axis { display: grid; grid-template-columns: 1fr; gap: 4px 16px; align-items: center; }
+@media (min-width: 720px) { .w-head, .w-row, .w-axis { grid-template-columns: 13rem 5.5rem 1fr; } }
+.w-head { font: .74rem var(--mono); color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+@media (max-width: 719px) { .w-head > span:not(.w-legend), .w-axis > span:not(.w-scale) { display: none; } }
+.w-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.w-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.w-row { padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.w-row.sep { border-top: 1px dashed var(--line); }
+.w-name { font-weight: 600; font-size: .95rem; min-width: 0; }
+.w-name em { font-style: italic; }
+.w-name small { display: block; font: 400 .76rem var(--mono); color: var(--muted); }
+.w-val { font: .84rem var(--mono); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 719px) { .w-row { grid-template-columns: 1fr auto; } .w-bars { grid-column: 1 / -1; } }
+.w-bars { display: grid; gap: 4px; background-image: linear-gradient(to right, var(--line-2) 1px, transparent 1px); background-size: calc(100% / 6) 100%; padding: 2px 0; }
+.w-bar { height: 9px; border-radius: 0 4px 4px 0; }
+.w-bar.sp { background: var(--bar-sp); }
+.w-bar.ge { background: var(--bar-ge); }
+.w-axis { padding-top: 6px; }
+.w-scale { position: relative; height: 18px; font: .74rem var(--mono); color: var(--muted); }
+.w-scale span { position: absolute; transform: translateX(-50%); }
+.w-scale span:first-child { transform: none; }
+.w-scale span:last-child { transform: translateX(-100%); }
+.wchart .cap { border-top: 1px solid var(--line-2); margin-top: 12px; padding-top: 12px; font-size: .86rem; color: var(--muted); }
+
+/* Features */
+.features { display: grid; grid-template-columns: 1fr; border-top: 1px solid var(--line); }
+@media (min-width: 720px) { .features { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .features { grid-template-columns: repeat(3, 1fr); } }
+.feature { padding: 26px 24px 28px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 720px) { .feature { padding-right: 32px; } }
+.feature .n { font: 600 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--acc); }
+.feature h3 { font-size: 1.12rem; margin: 6px 0 8px; letter-spacing: -.01em; }
+.feature p { margin: 0; color: var(--ink-2); font-size: .97rem; }
+.notice { margin-top: 36px; display: flex; gap: 14px; align-items: flex-start; background: var(--amber-soft); border-radius: var(--radius); padding: 16px 20px; color: var(--ink); }
+.notice svg { flex: none; width: 22px; height: 22px; color: var(--amber); margin-top: 2px; }
+.notice p { margin: 0; font-size: .97rem; }
+
+/* Method */
+.steps { display: grid; gap: 0; grid-template-columns: 1fr; counter-reset: s; }
+@media (min-width: 900px) { .steps { grid-template-columns: repeat(4, 1fr); } }
+.st { position: relative; padding: 0 0 30px 46px; }
+@media (min-width: 900px) { .st { padding: 48px 24px 0 0; } }
+.st::before { counter-increment: s; content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--acc); color: var(--acc); display: grid; place-items: center; font: 600 .78rem var(--mono); z-index: 1; }
+.st::after { content: ""; position: absolute; left: 16px; top: 32px; bottom: 0; width: 1.5px; background: var(--line); }
+.st:last-child::after { display: none; }
+@media (min-width: 900px) { .st::after { left: 32px; right: 0; top: 16px; bottom: auto; width: auto; height: 1.5px; } .st:last-child::after { display: none; } }
+.st h3 { margin: 0 0 6px; font-size: 1.08rem; }
+.st p { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.split { margin-top: 44px; display: grid; gap: 18px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .split { grid-template-columns: 1fr 1fr; } }
+.panel-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
+.panel-card h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; font-size: .94rem; }
+.kv dt { font: 600 .82rem var(--mono); color: var(--acc-ink); padding-top: 2px; white-space: nowrap; }
+.kv dd { margin: 0; color: var(--ink-2); min-width: 0; }
+@media (max-width: 420px) { .kv { grid-template-columns: 1fr; gap: 2px; } .kv dd { margin-bottom: 8px; } }
+
+/* Example (dark band) */
+#example { background: var(--dark); color: var(--dark-text); border-top: 0; }
+#example + section { border-top: 0; }
+#example .label { color: var(--term-acc); }
+#example .sec-head p { color: var(--dark-muted); }
+#example h2 { color: #f6f1f7; }
+#example a { color: var(--term-acc); }
+#example code { background: var(--dark-2); color: var(--dark-text); }
+.strip { background: var(--dark-2); border: 1px solid var(--dark-line); border-radius: 18px; padding: 20px 22px 16px; margin: 0; }
+.sp-head, .sp-row, .sp-axis { display: grid; grid-template-columns: 1fr; gap: 4px 16px; align-items: center; }
+@media (min-width: 720px) { .sp-head, .sp-row, .sp-axis { grid-template-columns: 8.5rem 7.5rem 1fr; } }
+.sp-head { font: .74rem var(--mono); color: var(--dark-muted); padding-bottom: 8px; border-bottom: 1px solid var(--dark-line); }
+@media (max-width: 719px) { .sp-head > span:not(:last-child), .sp-axis > span:not(.sp-scale) { display: none; } }
+.sp-row { padding: 12px 0; border-bottom: 1px solid var(--dark-line); }
+.sp-name { font-weight: 600; color: #f6f1f7; font-size: .95rem; }
+.sp-val { font: .82rem var(--mono); color: var(--dark-muted); white-space: nowrap; }
+@media (max-width: 719px) { .sp-row { grid-template-columns: 1fr auto; } .sp-track { grid-column: 1 / -1; } }
+.sp-track { position: relative; height: 22px; background-image: linear-gradient(to right, var(--dark-line) 1px, transparent 1px); background-size: calc(100% / 7) 100%; border-right: 1px solid var(--dark-line); }
+.sp-dot { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--term-acc); opacity: .85; box-shadow: 0 0 0 1.5px var(--dark-2); }
+.sp-dot.z { background: var(--dark-muted); opacity: .55; }
+.sp-med { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; }
+.sp-axis { padding-top: 6px; }
+.sp-scale { position: relative; height: 18px; font: .74rem var(--mono); color: var(--dark-muted); }
+.sp-scale span { position: absolute; transform: translateX(-50%); }
+.sp-scale span:first-child { transform: none; }
+.sp-scale span:last-child { transform: translateX(-100%); }
+.strip .cap { border-top: 1px solid var(--dark-line); margin-top: 12px; padding-top: 12px; font-size: .86rem; color: var(--dark-muted); }
+.findings { margin-top: 28px; display: grid; gap: 14px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .findings { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .findings { grid-template-columns: repeat(3, 1fr); } }
+.finding { background: var(--dark-2); border: 1px solid var(--dark-line); border-radius: var(--radius); padding: 18px 20px; display: grid; grid-template-rows: auto auto auto 1fr; align-content: start; }
+.finding .tag { font: 600 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.finding .tag.ok { color: var(--term-ok); }
+.finding .tag.no { color: var(--term-amber); }
+.finding h3 { margin: 6px 0 6px; font-size: 1.05rem; color: #f6f1f7; }
+.finding p { margin: 0; font-size: .94rem; color: var(--dark-text); }
+.finding b.big { display: block; font-size: 1.6rem; line-height: 1.2; letter-spacing: -.02em; color: #fff; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.val-foot { margin-top: 26px; font-size: .9rem; color: var(--dark-muted); }
+
+/* Install */
+.install-grid { display: grid; gap: 28px; grid-template-columns: 1fr; align-items: start; }
+.install-grid > * { min-width: 0; }
+@media (min-width: 900px) { .install-grid { grid-template-columns: .8fr 1.2fr; } }
+.req { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.req li { position: relative; padding-left: 16px; color: var(--ink-2); font-size: .97rem; }
+.req li::before { content: ""; position: absolute; left: 0; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+.tabs { max-width: 100%; display: inline-flex; gap: 4px; padding: 4px; background: var(--line-2); border-radius: 11px; margin-bottom: 14px; flex-wrap: wrap; }
+.tab { border: 0; background: none; color: var(--ink-2); padding: 7px 14px; border-radius: 8px; font: 600 .9rem var(--sans); cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.tabpanel[hidden] { display: none; }
+.tabpanel p { margin: 0 0 12px; color: var(--ink-2); font-size: .95rem; }
+.code { position: relative; background: var(--dark); color: var(--dark-text); border-radius: 12px; margin: 0 0 14px; }
+.code pre { margin: 0; padding: 16px 18px; padding-right: 76px; font: .83rem/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .code pre { font-size: .74rem; padding: 40px 14px 14px; } .recipe pre { font-size: .74rem; } }
+.copy { position: absolute; top: 9px; right: 9px; font: 600 .74rem var(--sans); color: var(--dark-text); background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+.copy:hover { background: rgba(255,255,255,.15); }
+.pipcmd .copy { flex: none; position: static; color: var(--ink-2); background: var(--paper); border-color: var(--line); }
+
+/* Recipes */
+.recipes { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .recipes { grid-template-columns: 1fr 1fr; } }
+.recipe { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.recipe h3 { margin: 0 0 4px; font-size: .98rem; }
+.recipe p { margin: 0 0 10px; color: var(--muted); font-size: .9rem; }
+.recipe pre { margin: 0; font: .8rem/1.6 var(--mono); color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--line-2); border-radius: 8px; padding: 10px 12px; }
+
+/* Scope */
+.scope { display: grid; gap: 18px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .scope { grid-template-columns: 1fr 1fr; } }
+.scope .panel-card ul { margin: 0; padding-left: 1.1em; }
+.scope .panel-card li { margin: 7px 0; color: var(--ink-2); font-size: .96rem; }
+.scope .yes h3 { color: var(--acc-ink); }
+.scope .no h3 { color: var(--amber); }
+
+/* Docs */
+.docs { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .docs { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1000px) { .docs { grid-template-columns: repeat(3, 1fr); } }
+.doc { display: block; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; text-decoration: none; color: var(--ink); }
+.doc:hover { border-color: var(--acc); color: var(--ink); }
+.doc b { display: block; font: 600 .86rem var(--mono); color: var(--acc-ink); margin-bottom: 4px; overflow-wrap: anywhere; }
+.doc span { color: var(--ink-2); font-size: .93rem; }
+
+/* Footer */
+footer { border-top: 1px solid var(--line); padding: 44px 0 56px; background: var(--paper); font-size: .93rem; color: var(--ink-2); }
+footer .wrap { display: grid; gap: 28px; grid-template-columns: 1fr; }
+@media (min-width: 760px) { footer .wrap { grid-template-columns: 2fr 1fr 1fr; } }
+footer p { margin: 6px 0 0; }
+footer h4 { margin: 0 0 10px; font: 600 .76rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+footer a { display: block; color: var(--ink-2); text-decoration: none; margin: 5px 0; }
+footer a:hover { color: var(--acc); }
+</style>
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="q2-eskape home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#261a2e"/><rect x="6" y="18" width="5" height="8" rx="1.5" fill="#e9a23b"/><rect x="13.5" y="12" width="5" height="14" rx="1.5" fill="#e5674c"/><rect x="21" y="6" width="5" height="20" rx="1.5" fill="#c2362a"/></svg>
+      q2-eskape <small>2026.10.0</small>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a class="opt" href="#index">Index</a>
+      <a class="opt" href="#weights">Weights</a>
+      <a class="opt" href="#method">Method</a>
+      <a class="opt" href="#example">Example</a>
+      <a class="opt" href="#install">Install</a>
+      <a class="opt" href="#cite">Cite</a>
+      <button class="icon-btn" id="theme" type="button" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <a class="pill" href="https://github.com/LaBiOmicS/q2-eskape">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="top">
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="kicker"><b>QIIME 2</b> plugin · MIT licence</span>
+      <h1>Weigh the <span class="hl">ESKAPE</span> reservoir in a 16S profile by the resistance it carries by default.</h1>
+      <p class="lede">q2-eskape turns a feature table and its taxonomy into the ESKAPE Burden Index (EBI): the share of the community that belongs to the six ESKAPE priority groups, each weighted by the antimicrobial classes EUCAST lists as intrinsically ineffective against it, and discounted when the taxonomy stops at genus.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Get started
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn" href="https://github.com/LaBiOmicS/q2-eskape">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+          Source code</a>
+        <a class="btn" href="#example">Example</a>
+      </div>
+      <div class="pipcmd"><span><span class="dollar">$ </span>pip install --no-deps <wbr>git+https://<wbr>github.com/<wbr>LaBiOmicS/<wbr>q2-eskape.git</span><button class="copy" type="button" data-copy="pip install --no-deps git+https://github.com/LaBiOmicS/q2-eskape.git">Copy</button></div>
+    </div>
+    <div class="term" aria-label="Example run on the QIIME 2 Moving Pictures tutorial data">
+      <div class="term-bar"><i></i><i></i><i></i><span>Moving Pictures tutorial · V4 · Greengenes 13_8</span></div>
+<pre><span class="p">$</span> <span class="cmd">qiime eskape compute-ebi \
+    --i-table table.qza \
+    --i-taxonomy taxonomy.qza \
+    --o-indices ebi-indices.qza \
+    --o-profile eskape-profile.qza \
+    --o-mapping eskape-mapping.qza</span>
+<span class="dim">Saved SampleData[EskapeIndices] to: ebi-indices.qza</span>
+
+<span class="dim">sample  site         EBI    EBI_gen  abund</span>
+L3S294  <span class="r">right palm</span>   0.341  0.341    0.062
+L2S155  <span class="r">left palm</span>    0.200  0.200    0.036
+L3S313  <span class="r">right palm</span>   0.145  0.145    0.026
+L2S175  <span class="r">left palm</span>    0.104  0.104    0.019
+L1S105  <span class="g">gut</span>          0.000  0.000    0.000
+L5S104  <span class="g">tongue</span>       0.000  0.000    0.000</pre>
+      <div class="term-foot"><span>real values · QIIME 2 tutorial data</span><span>EBI_gen = genus component</span><span>abund = ESKAPE fraction of reads</span></div>
+    </div>
+  </div>
+</div>
+<div class="stats" aria-label="Key figures">
+  <div class="wrap">
+    <div class="stat"><b>6 + 1</b><span>ESKAPE groups, plus <em>E. coli</em> for ESKAPEE</span></div>
+    <div class="stat"><b>v1.2</b><span>EUCAST Expected Resistant Phenotypes, via R <code>AMR</code></span></div>
+    <div class="stat"><b>5</b><span>taxonomy styles parsed: SILVA, GG, GG2, GTDB, RDP</span></div>
+    <div class="stat"><b>2</b><span>QIIME 2 releases tested, identical output</span></div>
+  </div>
+</div>
+
+<section id="index">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">The index</span>
+      <h2>One weighted sum per sample.</h2>
+      <p>Abundance alone treats a read of <em>Staphylococcus aureus</em> like a read of <em>Pseudomonas aeruginosa</em>. The EBI weights each ESKAPE read by how many antimicrobial classes are expected to fail against that taxon before any acquired gene is involved, and by how sure the taxonomy is about which taxon it is.</p>
+    </div>
+    <div class="formula-grid">
+      <figure class="figure">
+        <div class="eq" role="img" aria-label="EBI equals the sum over ESKAPE features of A i times P EUCAST i times w res i">EBI = <span class="s">Σ</span><sub>i ∈ ESKAPE</sub> <span class="t1">A<sub>i</sub></span> × <span class="t2">P<sub>EUCAST,i</sub></span> × <span class="t3">w<sub>res,i</sub></span></div>
+        <figcaption class="cap"><span>Computed from raw counts in <code>FeatureTable[Frequency]</code>. Features outside the panel contribute nothing, but still count in the denominator of A<sub>i</sub>.</span></figcaption>
+      </figure>
+      <ul class="terms">
+        <li><code class="c1">A<sub>i</sub></code><div><span>Relative abundance of feature <em>i</em> in the whole sample, between 0 and 1.</span></div></li>
+        <li><code class="c2">P<sub>EUCAST</sub></code><div><span>Number of primary antimicrobial classes to which the taxon is intrinsically resistant (or the number of agents, with <code>--p-weight-basis agents</code>).</span></div></li>
+        <li><code class="c3">w<sub>res</sub></code><div><span>1 for a species-level assignment. For a genus-only assignment, <code>--p-genus-weight</code> (0.5 by default), paired with the weight shared by every species of the genus.</span></div></li>
+      </ul>
+    </div>
+
+    <dl class="outputs">
+      <div class="out"><dt><b>EBI</b><span>the index</span></dt><dd>The weighted sum above. Its upper bound is the largest weight on the panel (18 classes).</dd></div>
+      <div class="out"><dt><b>EBI_normalized</b><span>EBI / P<sub>max</sub></span></dt><dd>The same value rescaled to 0–1, for comparisons across weight bases.</dd></div>
+      <div class="out"><dt><b>EBI_species, EBI_genus</b><span>decomposition</span></dt><dd>How much of the index comes from species-level assignments and how much from genus-level ones attenuated by <code>w<sub>res</sub></code>.</dd></div>
+      <div class="out"><dt><b>eskape_abundance, eskape_richness</b><span>unweighted</span></dt><dd>Fraction of reads on the panel and number of ESKAPE groups present, to separate "more ESKAPE" from "more resistant ESKAPE".</dd></div>
+      <div class="out"><dt><b>mean_intrinsic_weight</b><span>EBI / Σ A<sub>i</sub></span></dt><dd>The average weight of the ESKAPE reads that are present.</dd></div>
+      <div class="out"><dt><b>qc_*</b><span>computed by the plugin</span></dt><dd>Depth, ESKAPE reads, fraction named to species, fraction set aside for low confidence and fraction of named non-target congeners.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="weights">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Weights</span>
+      <h2>What EUCAST expects each group to resist.</h2>
+      <p>The weights are not chosen by the plugin. They are generated from EUCAST Expected Resistant Phenotypes v1.2 (2023) through the R <code>AMR</code> package by <a href="https://github.com/LaBiOmicS/q2-eskape/blob/main/scripts/extract_eucast_weights.R">a script in the repository</a>, and every row names the EUCAST table it comes from.</p>
+    </div>
+    <figure class="wchart" style="margin:0" aria-label="Intrinsic resistance weights per ESKAPE group, in antimicrobial classes, at species and genus level">
+      <div class="w-head"><span>Group</span><span>species / genus</span><span class="w-legend"><span><i style="background:var(--bar-sp)"></i>species weight</span><span><i style="background:var(--bar-ge)"></i>genus consensus</span></span></div>
+      <div class="w-row"><span class="w-name"><em>Pseudomonas aeruginosa</em><small>EUCAST Table 2</small></span><span class="w-val">18 / 11</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:100%"></span><span class="w-bar ge" style="width:61.1%"></span></span></div>
+      <div class="w-row"><span class="w-name"><em>Acinetobacter baumannii</em><small>EUCAST Table 2</small></span><span class="w-val">18 / 11</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:100%"></span><span class="w-bar ge" style="width:61.1%"></span></span></div>
+      <div class="w-row"><span class="w-name"><em>Enterococcus faecium</em><small>EUCAST Table 4</small></span><span class="w-val">16 / 4</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:88.9%"></span><span class="w-bar ge" style="width:22.2%"></span></span></div>
+      <div class="w-row"><span class="w-name"><em>Enterobacter</em> spp.<small>EUCAST Table 1, <em>E. cloacae</em> complex</small></span><span class="w-val">12 / 9</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:66.7%"></span><span class="w-bar ge" style="width:50%"></span></span></div>
+      <div class="w-row"><span class="w-name"><em>Klebsiella pneumoniae</em><small>EUCAST Table 1</small></span><span class="w-val">10 / 9</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:55.6%"></span><span class="w-bar ge" style="width:50%"></span></span></div>
+      <div class="w-row"><span class="w-name"><em>Staphylococcus aureus</em><small>EUCAST Table 4</small></span><span class="w-val">5 / 4</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:27.8%"></span><span class="w-bar ge" style="width:22.2%"></span></span></div>
+      <div class="w-row sep"><span class="w-name"><em>Escherichia coli</em><small>ESKAPEE only · Table 1</small></span><span class="w-val">9 / 9</span><span class="w-bars" aria-hidden="true"><span class="w-bar sp" style="width:50%"></span><span class="w-bar ge" style="width:50%"></span></span></div>
+      <div class="w-axis"><span></span><span></span><span class="w-scale"><span style="left:0">0</span><span style="left:33.33%">6</span><span style="left:66.67%">12</span><span style="left:100%">18</span></span></div>
+      <figcaption class="cap">Primary antimicrobial classes with expected resistance (<code>AMR</code> 3.1.0.9031). The genus consensus keeps only the classes shared by every accepted species of the genus, so a genus-only read is never weighted above what all its members share. With the default <code>w<sub>res</sub></code> = 0.5 its effective weight is half the light bar.</figcaption>
+    </figure>
+    <p class="fineprint"><em>S. aureus</em> scores low because the weight counts intrinsic resistance only: methicillin resistance (<em>mecA</em>) is acquired and invisible to 16S data. The same holds for vancomycin resistance in <em>E. faecium</em>, ESBLs and carbapenemases.</p>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Why a plugin</span>
+      <h2>Matching names to pathogens is where the errors hide.</h2>
+      <p>A spreadsheet can multiply abundance by a weight. Deciding which 16S labels are <em>Pseudomonas aeruginosa</em>, which are only <em>Pseudomonas</em>, and which are <em>P. fluorescens</em> is the part that changes results. The plugin fixes each of those choices, reports it, and records it in QIIME 2 provenance.</p>
+    </div>
+    <div class="features">
+      <div class="feature"><span class="n">Reference</span><h3>Weights traced to EUCAST</h3><p>Species and genus weights, class or agent counts, and the EUCAST table behind each row ship as a TSV that one R script regenerates. Custom weight tables can replace them.</p></div>
+      <div class="feature"><span class="n">Resolution</span><h3>Honest about genus-only reads</h3><p>A read named only <em>Acinetobacter</em> gets the genus consensus weight times <code>w<sub>res</sub></code>, and its share is reported apart as <code>EBI_genus</code>.</p></div>
+      <div class="feature"><span class="n">Congeners</span><h3>Non-targets stay out</h3><p><em>S. epidermidis</em>, <em>E. faecalis</em>, <em>P. putida</em> or <em>A. lwoffii</em> share a genus with ESKAPE but are not ESKAPE. Named congeners are excluded and counted in <code>qc_congener_fraction</code>.</p></div>
+      <div class="feature"><span class="n">Complexes</span><h3>What 16S cannot split</h3><p>The <em>E. cloacae</em> complex, the <em>K. pneumoniae</em> complex and the <em>A. baumannii</em> group map to their shared EUCAST profile. Mixed slash labels such as <em>aureus/epidermidis</em> fall back to genus.</p></div>
+      <div class="feature"><span class="n">Taxonomy</span><h3>Any common database</h3><p>SILVA, Greengenes, Greengenes2, GTDB and RDP labels: clade suffixes (<code>Pseudomonas_E</code>), placeholders (<code>uncultured</code>, <code>sp.</code>) and SILVA's <code>Escherichia-Shigella</code>.</p></div>
+      <div class="feature"><span class="n">Sensitivity</span><h3>How much rests on w<sub>res</sub></h3><p><code>sensitivity</code> recomputes the EBI across a grid of genus weights and reports how values and sample rankings move.</p></div>
+    </div>
+    <div class="notice">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      <p><strong>Research use only.</strong> The EBI summarizes taxonomic reservoirs weighted by <em>expected</em> resistance. It does not detect acquired resistance genes (<em>mecA</em>, <em>vanA/B</em>, ESBLs, carbapenemases) and is not a susceptibility, diagnostic or infection-risk test.</p>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Method</span>
+      <h2>From a feature table to a burden index.</h2>
+      <p>Four steps inside <code>compute-ebi</code>. Each one leaves a trace in the outputs.</p>
+    </div>
+    <div class="steps">
+      <div class="st"><h3>Parse the taxonomy</h3><p>Genus and species are read from each label after database suffixes and placeholders are cleaned. Features below <code>--p-min-confidence</code> are set aside.</p></div>
+      <div class="st"><h3>Assign the panel</h3><p>Each feature becomes an ESKAPE species, an ESKAPE genus, a non-target congener, non-ESKAPE or unassigned, with synonyms and species complexes resolved.</p></div>
+      <div class="st"><h3>Weigh and sum</h3><p>Relative abundance times the EUCAST weight, times <code>w<sub>res</sub></code> for genus-only features, summed per sample and per group.</p></div>
+      <div class="st"><h3>Report and check</h3><p>Indices with <code>qc_*</code> columns, a per-group profile and a per-feature mapping. All three can be used as QIIME 2 Metadata.</p></div>
+    </div>
+    <div class="split">
+      <div class="panel-card">
+        <h3>Actions</h3>
+        <dl class="kv">
+          <dt>compute-ebi</dt><dd>EBI and its components, per-group profile, QC and the mapping audit.</dd>
+          <dt>sensitivity</dt><dd>EBI and sample ranks across a grid of genus attenuation factors.</dd>
+          <dt>summarize</dt><dd>Offline HTML report: decomposition, QC, sensitivity and one group test with effect size and q-values.</dd>
+        </dl>
+      </div>
+      <div class="panel-card">
+        <h3>Input</h3>
+        <dl class="kv">
+          <dt>table</dt><dd>Raw counts. Do not rarefy or normalize.</dd>
+          <dt>taxonomy</dt><dd>Classified as deep as the reference allows. Species-level names raise the species component; genus-only taxonomies make the EBI depend on <code>w<sub>res</sub></code>.</dd>
+          <dt>metadata</dt><dd>Group and subject columns for <code>summarize</code>.</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="example">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Worked example</span>
+      <h2>The Moving Pictures data, end to end.</h2>
+      <p>The QIIME 2 tutorial dataset: 34 samples from gut, tongue and both palms of two people, V4 region, Greengenes 13_8 taxonomy. It is a demonstration, not a validation: the people are healthy and the habitats are not built environments.</p>
+    </div>
+    <figure class="strip" aria-label="EBI per sample by body site in the Moving Pictures data">
+      <div class="sp-head"><span>Body site</span><span>n · median</span><span>EBI per sample (white line: median)</span></div>
+      <div class="sp-row"><span class="sp-name">Right palm</span><span class="sp-val">9 · 0.058</span><span class="sp-track" aria-hidden="true"><span class="sp-dot z" style="left:0%"></span><span class="sp-dot" style="left:1.6%"></span><span class="sp-dot" style="left:9.8%"></span><span class="sp-dot" style="left:16.5%"></span><span class="sp-dot" style="left:25.4%"></span><span class="sp-dot" style="left:31.1%"></span><span class="sp-dot" style="left:41.3%"></span><span class="sp-dot" style="left:97.5%"></span><span class="sp-med" style="left:16.5%"></span></span></div>
+      <div class="sp-row"><span class="sp-name">Left palm</span><span class="sp-val">8 · 0.034</span><span class="sp-track" aria-hidden="true"><span class="sp-dot z" style="left:0%"></span><span class="sp-dot" style="left:19.4%"></span><span class="sp-dot" style="left:20.9%"></span><span class="sp-dot" style="left:29.7%"></span><span class="sp-dot" style="left:57.1%"></span><span class="sp-med" style="left:9.7%"></span></span></div>
+      <div class="sp-row"><span class="sp-name">Gut</span><span class="sp-val">8 · 0</span><span class="sp-track" aria-hidden="true"><span class="sp-dot z" style="left:0%"></span><span class="sp-med" style="left:0%"></span></span></div>
+      <div class="sp-row"><span class="sp-name">Tongue</span><span class="sp-val">9 · 0</span><span class="sp-track" aria-hidden="true"><span class="sp-dot z" style="left:0%"></span><span class="sp-med" style="left:0%"></span></span></div>
+      <div class="sp-axis"><span></span><span></span><span class="sp-scale"><span style="left:0">0</span><span style="left:28.57%">0.10</span><span style="left:57.14%">0.20</span><span style="left:85.71%">0.30</span><span style="left:100%">0.35</span></span></div>
+      <figcaption class="cap">Grey dots at zero stand for all samples without ESKAPE reads (4 of 8 left palm, 2 of 9 right palm, every gut and tongue sample). Kruskal-Wallis across sites from <code>summarize</code>: H = 16.1, ε² = 0.49, q = 0.0014.</figcaption>
+    </figure>
+
+    <div class="findings">
+      <div class="finding"><span class="tag ok">Found</span><b class="big">9 of 770</b><h3>Features on the panel</h3><p>5 <em>Acinetobacter</em>, 3 <em>Pseudomonas</em> and 1 <em>Enterococcus</em> feature, all named to genus only.</p></div>
+      <div class="finding"><span class="tag ok">Excluded</span><b class="big">6</b><h3>Named congeners</h3><p>Features such as <em>A. lwoffii</em> and <em>P. fragi</em> share an ESKAPE genus but are not targets. They are left out of the EBI.</p></div>
+      <div class="finding"><span class="tag ok">Driver</span><b class="big">73%</b><h3>Mostly <em>Acinetobacter</em></h3><p>Of the summed EBI over all samples, 73% came from <em>Acinetobacter</em>, 23% from <em>Pseudomonas</em> and 4% from <em>Enterococcus</em>.</p></div>
+      <div class="finding"><span class="tag no">Caveat</span><b class="big">0%</b><h3>Nothing named to species</h3><p>Greengenes 13_8 named no ESKAPE species here, so the whole index is <code>EBI_genus</code> and scales with <code>--p-genus-weight</code>.</p></div>
+      <div class="finding"><span class="tag ok">Reproducible</span><b class="big">0 diffs</b><h3>Same output on two releases</h3><p>Indices, profile, mapping and sensitivity tables were identical on QIIME 2 amplicon 2024.10 and QIIME 2 2026.10.</p></div>
+      <div class="finding"><span class="tag no">Scope</span><b class="big">n = 2</b><h3>Two people, not a study</h3><p>The site difference shows the plugin working, not a finding about palms. Its unit of replication is two subjects.</p></div>
+    </div>
+    <p class="val-foot">Commands: <code>compute-ebi</code>, <code>sensitivity</code> and <code>summarize --p-group-column body-site</code> on the tutorial's <code>table.qza</code>, <code>taxonomy.qza</code> and <code>sample-metadata.tsv</code>, all with default parameters.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="install-grid">
+      <div class="sec-head" style="margin:0">
+        <span class="label">Install</span>
+        <h2>One line inside a QIIME 2 environment.</h2>
+        <ul class="req">
+          <li>QIIME 2 2026.10, or the QIIME 2 amplicon 2024.10 distribution.</li>
+          <li>No extra dependencies: everything the plugin needs ships with QIIME 2, hence <code>--no-deps</code>.</li>
+          <li>Linux or macOS, as for QIIME 2. R is only needed to regenerate the weight table.</li>
+          <li>Check the installation with <code>qiime eskape --help</code>.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="tabs" role="tablist" aria-label="Installation method">
+          <button class="tab" role="tab" aria-selected="true" aria-controls="p-new" id="t-new">QIIME 2 2026.10</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-old" id="t-old">Amplicon 2024.10</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-env" id="t-env">Environment file</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-src" id="t-src">From source</button>
+        </div>
+        <div class="tabpanel" id="p-new" role="tabpanel" aria-labelledby="t-new">
+          <p>Since 2026.4 the amplicon plugins ship in the main QIIME 2 distribution.</p>
+          <div class="code"><button class="copy" type="button">Copy</button><pre>wget https://raw.githubusercontent.com/qiime2/distributions/refs/heads/dev/2026.10/qiime2/released/rachis-qiime2-linux-64-conda.yml
+conda env create -n qiime2-2026.10 --file rachis-qiime2-linux-64-conda.yml
+conda activate qiime2-2026.10
+pip install --no-deps git+https://github.com/LaBiOmicS/q2-eskape.git
+qiime dev refresh-cache
+qiime eskape --help</pre></div>
+        </div>
+        <div class="tabpanel" id="p-old" role="tabpanel" aria-labelledby="t-old" hidden>
+          <p>The last release of the separate amplicon distribution that the plugin is tested on.</p>
+          <div class="code"><button class="copy" type="button">Copy</button><pre>wget https://data.qiime2.org/distro/amplicon/qiime2-amplicon-2024.10-py310-linux-conda.yml
+conda env create -n qiime2-2024.10 --file qiime2-amplicon-2024.10-py310-linux-conda.yml
+conda activate qiime2-2024.10
+pip install --no-deps git+https://github.com/LaBiOmicS/q2-eskape.git
+qiime dev refresh-cache</pre></div>
+        </div>
+        <div class="tabpanel" id="p-env" role="tabpanel" aria-labelledby="t-env" hidden>
+          <p>A QIIME 2 Library environment file that installs QIIME 2 and the plugin together (<a href="https://github.com/LaBiOmicS/q2-eskape/tree/main/environment-files">environment-files/</a>).</p>
+          <div class="code"><button class="copy" type="button">Copy</button><pre>wget https://raw.githubusercontent.com/LaBiOmicS/q2-eskape/main/environment-files/q2-eskape-rachis-qiime2-2026.10.yml
+conda env create -n q2-eskape --file q2-eskape-rachis-qiime2-2026.10.yml
+conda activate q2-eskape</pre></div>
+        </div>
+        <div class="tabpanel" id="p-src" role="tabpanel" aria-labelledby="t-src" hidden>
+          <p>An editable install with the test and lint tools from <a href="https://github.com/LaBiOmicS/q2-eskape/blob/main/environment.yml"><code>environment.yml</code></a>.</p>
+          <div class="code"><button class="copy" type="button">Copy</button><pre>git clone https://github.com/LaBiOmicS/q2-eskape.git
+cd q2-eskape
+conda env update -n qiime2-2026.10 --file environment.yml
+conda activate qiime2-2026.10
+pip install -e . --no-deps
+pytest &amp;&amp; flake8</pre></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="usage">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Usage</span>
+      <h2>Common recipes.</h2>
+      <p>Every action also ships usage examples: <code>qiime eskape &lt;action&gt; --example-data &lt;dir&gt;</code> writes them out.</p>
+    </div>
+    <div class="recipes">
+      <div class="recipe"><h3>EBI, profile and audit</h3><p>The core action. Raw counts and a taxonomy in.</p><pre>qiime eskape compute-ebi \
+  --i-table table.qza \
+  --i-taxonomy taxonomy.qza \
+  --p-min-confidence 0.7 \
+  --o-indices ebi-indices.qza \
+  --o-profile eskape-profile.qza \
+  --o-mapping eskape-mapping.qza</pre></div>
+      <div class="recipe"><h3>How robust is it to w<sub>res</sub>?</h3><p>EBI values and sample ranks across a grid of genus weights.</p><pre>qiime eskape sensitivity \
+  --i-table table.qza \
+  --i-taxonomy taxonomy.qza \
+  --p-grid "0.0,0.25,0.5,0.75,1.0" \
+  --o-sensitivity-table ebi-sensitivity.qza</pre></div>
+      <div class="recipe"><h3>Group report, one unit per surface</h3><p>Tests only the column you name, after averaging the samples of each subject.</p><pre>qiime eskape summarize \
+  --i-indices ebi-indices.qza \
+  --i-profile eskape-profile.qza \
+  --i-mapping eskape-mapping.qza \
+  --i-sensitivity-table ebi-sensitivity.qza \
+  --m-metadata-file sample-metadata.tsv \
+  --p-group-column zone \
+  --p-subject-column surface_id \
+  --o-visualization ebi-summary.qzv</pre></div>
+      <div class="recipe"><h3>ESKAPEE, with <em>E. coli</em></h3><p>Adds a seventh group; SILVA's <code>Escherichia-Shigella</code> maps to the <em>Escherichia</em> genus consensus.</p><pre>qiime eskape compute-ebi ... \
+  --p-include-ecoli</pre></div>
+      <div class="recipe"><h3>Your own weights</h3><p>A TSV with <code>eskape_group</code>, <code>taxon</code>, <code>level</code> and <code>weight</code> replaces the built-in table.</p><pre>qiime tools import --type EucastWeights \
+  --input-path my-weights.tsv \
+  --output-path my-weights.qza
+qiime eskape compute-ebi ... \
+  --i-custom-weights my-weights.qza</pre></div>
+      <div class="recipe"><h3>Regenerate the EUCAST table</h3><p>From the installed R <code>AMR</code> package, e.g. after a new EUCAST release.</p><pre>Rscript scripts/extract_eucast_weights.R \
+  q2_eskape/data/eucast_intrinsic_weights.tsv</pre></div>
+    </div>
+  </div>
+</section>
+
+<section id="scope">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Scope</span>
+      <h2>What the index covers.</h2>
+    </div>
+    <div class="scope">
+      <div class="panel-card yes">
+        <h3>q2-eskape tells you</h3>
+        <ul>
+          <li>How large the ESKAPE share of a community is, weighted by the resistance those taxa carry by default.</li>
+          <li>Which ESKAPE group drives the index, and how much of it rests on species-level versus genus-level names.</li>
+          <li>Whether surfaces, zones or sampling times differ, with one unit per subject or surface.</li>
+          <li>How much a conclusion depends on the genus attenuation factor, through <code>sensitivity</code>.</li>
+        </ul>
+      </div>
+      <div class="panel-card no">
+        <h3>It does not tell you</h3>
+        <ul>
+          <li>Whether any organism carries acquired resistance: MRSA, VRE, ESBL or carbapenemase producers look the same as susceptible strains in 16S data.</li>
+          <li>Whether the bacteria are alive, culturable or transmissible: amplicon reads include dead cells and free DNA.</li>
+          <li>Absolute loads: relative abundance cannot separate a growing ESKAPE population from a shrinking background.</li>
+          <li>Infection risk for a patient or a ward: the index has not been tested against clinical outcomes.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Documentation</span>
+      <h2>Everything behind the numbers.</h2>
+    </div>
+    <div class="docs">
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape#readme"><b>README.md</b><span>Formula, weight table, taxonomy handling and usage.</span></a>
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape/blob/main/q2_eskape/data/eucast_intrinsic_weights.tsv"><b>eucast_intrinsic_weights.tsv</b><span>Every weight, the resistant classes and its EUCAST table.</span></a>
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape/blob/main/scripts/extract_eucast_weights.R"><b>extract_eucast_weights.R</b><span>Regenerates the weights from the R <code>AMR</code> package.</span></a>
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape/blob/main/q2_eskape/data/synonyms_and_complexes.tsv"><b>synonyms_and_complexes.tsv</b><span>Synonyms and the EUCAST species complexes.</span></a>
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape/blob/main/CHANGELOG.md"><b>CHANGELOG.md</b><span>What changed in each release.</span></a>
+      <a class="doc" href="https://github.com/LaBiOmicS/q2-eskape/blob/main/CONTRIBUTING.md"><b>CONTRIBUTING.md</b><span>How to report problems and propose changes.</span></a>
+    </div>
+  </div>
+</section>
+
+<section id="cite">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="label">Cite</span>
+      <h2>Using q2-eskape in your work.</h2>
+      <p>Please cite the software version you ran, together with the sources of the ESKAPE panel and the weights. <code>qiime eskape --citations</code> prints all of them as BibTeX.</p>
+    </div>
+    <div class="code"><button class="copy" type="button">Copy</button><pre>@software{q2eskape,
+  author  = {{LaBiOmicS -- Laboratory of Bioinformatics and Omics Sciences, University of Mogi das Cruzes}},
+  title   = {{q2-eskape}: ESKAPE Burden Index (EBI) for 16S rRNA data in {QIIME} 2},
+  version = {2026.10.0},
+  year    = {2026},
+  url     = {https://github.com/LaBiOmicS/q2-eskape}
+}</pre></div>
+    <p class="fineprint">Rice 2008, <a href="https://doi.org/10.1086/533452"><em>J Infect Dis</em> 197:1079</a>. Boucher <em>et al.</em> 2009, <a href="https://doi.org/10.1086/595011"><em>Clin Infect Dis</em> 48:1</a>. De Oliveira <em>et al.</em> 2020, <a href="https://doi.org/10.1128/CMR.00181-19"><em>Clin Microbiol Rev</em> 33:e00181-19</a>. EUCAST Expected Resistant Phenotypes v1.2 (2023). Berends <em>et al.</em> 2022, <a href="https://doi.org/10.18637/jss.v104.i03"><em>J Stat Softw</em> 104(3)</a>.</p>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="wrap">
+    <div>
+      <div class="brand"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#261a2e"/><rect x="6" y="18" width="5" height="8" rx="1.5" fill="#e9a23b"/><rect x="13.5" y="12" width="5" height="14" rx="1.5" fill="#e5674c"/><rect x="21" y="6" width="5" height="20" rx="1.5" fill="#c2362a"/></svg> q2-eskape</div>
+      <p>Developed at LaBiOmicS — Laboratory of Bioinformatics and Omics Sciences, University of Mogi das Cruzes.</p>
+      <p>MIT License.</p>
+    </div>
+    <div>
+      <h4>Project</h4>
+      <a href="https://github.com/LaBiOmicS/q2-eskape">Source code</a>
+      <a href="https://github.com/LaBiOmicS/q2-eskape#readme">Documentation</a>
+      <a href="https://github.com/LaBiOmicS/q2-eskape/releases">Releases</a>
+    </div>
+    <div>
+      <h4>Community</h4>
+      <a href="https://github.com/LaBiOmicS/q2-eskape/issues">Report an issue</a>
+      <a href="https://forum.qiime2.org">QIIME 2 Forum</a>
+      <a href="https://github.com/LaBiOmicS/q2-eskape/blob/main/CITATION.cff">Citation metadata</a>
+    </div>
+  </div>
+</footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem('q2eskape-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  document.getElementById('theme').addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('q2eskape-theme', next); } catch (e) {}
+  });
+  var nav = document.getElementById('nav');
+  var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      if (!text) { var pre = btn.parentElement.querySelector('pre'); text = pre ? pre.innerText : ''; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1400);
+        }, function () {});
+      }
+    });
+  });
+  var tabs = document.querySelectorAll('.tab');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

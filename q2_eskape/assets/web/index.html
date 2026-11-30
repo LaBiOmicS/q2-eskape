@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>q2-eskape: ESKAPE Burden Index (EBI) Summary</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/vega.min.js"></script>
+    <script src="js/vega-lite.min.js"></script>
+    <script src="js/vega-embed.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>q2-eskape &mdash; ESKAPE Burden Index (EBI)</h1>
+            <p>16S rRNA ESKAPE reservoir burden weighted by EUCAST Expected Resistant Phenotypes and taxonomic resolution</p>
+        </header>
+
+        <div class="card">
+            <h2>Overview and data download</h2>
+            <div class="kpi-grid">
+                <div class="kpi">
+                    <div class="kpi-label">Samples</div>
+                    <div class="kpi-value">{{ total_samples }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Features (ASVs)</div>
+                    <div class="kpi-value">{{ total_features }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Median EBI</div>
+                    <div class="kpi-value">{{ median_ebi }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">ESKAPE Prevalence</div>
+                    <div class="kpi-value">{{ eskape_prevalence }}</div>
+                </div>
+                <div class="kpi">
+                    <div class="kpi-label">Median Species Fraction</div>
+                    <div class="kpi-value">{{ median_species_frac }}</div>
+                </div>
+            </div>
+            <p>
+                <a href="data/ebi_indices.tsv" download class="btn">Indices TSV</a>
+                <a href="data/eskape_profile.tsv" download class="btn">ESKAPE Profile TSV</a>
+                {% if has_mapping %}
+                <a href="data/eskape_mapping.tsv" download class="btn">Feature Mapping TSV</a>
+                {% endif %}
+                {% if has_sensitivity %}
+                <a href="data/ebi_sensitivity.tsv" download class="btn">Sensitivity TSV</a>
+                {% endif %}
+            </p>
+            <p class="note">
+                <strong>Formula:</strong>
+                EBI<sub>sample</sub> = &sum;<sub><em>i</em> &isin; ESKAPE</sub> (<em>A<sub>i</sub></em> &times; <em>P</em><sub>EUCAST,<em>i</em></sub> &times; <em>w</em><sub>res,<em>i</em></sub>).
+                Research use only: EBI summarizes taxonomic reservoirs weighted by intrinsic (expected) resistance barriers and does not measure acquired resistance genes or clinical susceptibility.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Taxonomic resolution and quality control</h2>
+            <p>
+                Species-level ESKAPE assignments receive <em>w</em><sub>res</sub> = 1.0 with species-specific EUCAST weights.
+                Genus-only assignments receive conservative genus-consensus EUCAST weights attenuated by <em>w</em><sub>res</sub>
+                (default 0.5). Named non-target congeners (e.g., <em>Staphylococcus epidermidis</em>, <em>Enterococcus faecalis</em>)
+                are tracked separately and excluded from the burden score.
+            </p>
+            {% if qc_rows %}
+            <div class="table-responsive">
+                <table>
+                    <thead><tr><th>Per-sample QC measure</th><th>Min</th><th>Median</th><th>Max</th></tr></thead>
+                    <tbody>
+                        {% for row in qc_rows %}
+                        <tr>
+                            <td><strong>{{ row.label }}</strong></td>
+                            <td>{{ "%.4g" | format(row.min) }}</td>
+                            <td>{{ "%.4g" | format(row.median) }}</td>
+                            <td>{{ "%.4g" | format(row.max) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            {% if resolution_counts %}
+            <div class="table-responsive">
+                <table>
+                    <thead><tr><th>Feature resolution category</th><th>Features</th><th>Percentage</th></tr></thead>
+                    <tbody>
+                        {% for level, count in resolution_counts.items() %}
+                        <tr>
+                            <td><strong>{{ level }}</strong></td>
+                            <td>{{ count }}</td>
+                            <td>{{ "%.2f" | format((count / total_features) * 100) }}%</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>EBI decomposition by ESKAPE group</h2>
+            <p>Stacked per-sample contribution of each ESKAPE group to the total EBI score.</p>
+            <div id="ebi-decomp-plot" class="chart-container"></div>
+        </div>
+
+        <div class="card">
+            <h2>Pharmacological weighting effect: ESKAPE abundance vs. EBI</h2>
+            <p>
+                Comparing unweighted ESKAPE relative abundance (<em>&sum; A<sub>i</sub></em>) against EBI highlights
+                samples dominated by organisms with broader intrinsic resistance barriers (e.g., <em>P. aeruginosa</em>,
+                <em>A. baumannii</em>, <em>E. faecium</em>) relative to lower-barrier taxa.
+            </p>
+            <div id="abund-vs-ebi-plot" class="chart-container"></div>
+        </div>
+
+        <div class="card">
+            <h2>Index distributions{% if group_column %} by {{ group_column }}{% endif %}</h2>
+            <div id="indices-plot" class="chart-container"></div>
+        </div>
+
+        {% if group_column %}
+        <div class="card">
+            <h2>Group comparisons: {{ group_column }}</h2>
+            <p>
+                Unit of analysis: <strong>{{ unit_label }}</strong>.
+                {% if not subject_column %}If repeated samples were collected from the same subject or site, set
+                <code>--p-subject-column</code> to avoid treating dependent observations as independent.{% endif %}
+                Mann-Whitney U (two groups, effect size = AUC) or Kruskal-Wallis (more than two groups, effect size = &epsilon;&sup2;);
+                q-values are Benjamini-Hochberg FDR-adjusted across metrics (q &lt; {{ fdr_alpha }} highlighted).
+            </p>
+            {% if stats_results %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Metric</th><th>Groups</th><th>Test</th><th>Statistic</th>
+                            <th>Effect size</th><th>p-value</th><th>q-value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stat in stats_results %}
+                        <tr>
+                            <td><strong>{{ stat.metric }}</strong></td>
+                            <td>{{ stat.groups }}</td>
+                            <td>{{ stat.method }}</td>
+                            <td>{{ "%.4g" | format(stat.statistic) }}</td>
+                            <td>{{ stat.effect_name }} = {{ "%.3f" | format(stat.effect) }}</td>
+                            <td>{{ "%.4g" | format(stat.p_value) }}</td>
+                            <td>
+                                {% if stat.significant %}
+                                <span class="badge" style="background-color: #27ae60;">{{ "%.4g" | format(stat.q_value) }}</span>
+                                {% else %}
+                                <span class="badge" style="background-color: #7f8c8d;">{{ "%.4g" | format(stat.q_value) }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p>No test could be run (each group needs at least two units with finite values).</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if has_sensitivity %}
+        <div class="card">
+            <h2>Sensitivity to genus attenuation factor (<em>w</em><sub>res</sub>)</h2>
+            <p>
+                Evaluates how EBI scores and sample rankings respond as the genus-level attenuation factor
+                <em>w</em><sub>res</sub> varies across the tested grid. High Spearman rank correlation (&rho;)
+                indicates that relative risk ordering is robust to 16S species-level uncertainty.
+            </p>
+            {% if sensitivity_corrs %}
+            <div class="table-responsive">
+                <table>
+                    <thead><tr><th>Comparison</th><th>Spearman &rho;</th><th>p-value</th><th>Median rank shift</th><th>Max rank shift</th></tr></thead>
+                    <tbody>
+                        {% for row in sensitivity_corrs %}
+                        <tr>
+                            <td><strong>{{ row.pair }}</strong></td>
+                            <td>{{ "%.4f" | format(row.rho) }}</td>
+                            <td>{{ "%.4g" | format(row.pval) }}</td>
+                            <td>{{ "%.2f" | format(row.median_shift) }}</td>
+                            <td>{{ "%.2f" | format(row.max_shift) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            <div id="sensitivity-plot" class="chart-container"></div>
+        </div>
+        {% endif %}
+
+        {% if active_weights_rows %}
+        <div class="card">
+            <h2>Applied EUCAST weights observed in this dataset</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ESKAPE Group</th><th>Resolution</th><th>Reference Taxon</th>
+                            <th>P<sub>EUCAST</sub></th><th>w<sub>res</sub></th><th>Effective Weight</th><th>ASVs</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for w in active_weights_rows %}
+                        <tr>
+                            <td><strong>{{ w.group_label }}</strong></td>
+                            <td>{{ w.resolution }}</td>
+                            <td><em>{{ w.taxon }}</em></td>
+                            <td>{{ "%.3g" | format(w.p_eucast) }}</td>
+                            <td>{{ "%.3g" | format(w.w_res) }}</td>
+                            <td><strong>{{ "%.3g" | format(w.eff_weight) }}</strong></td>
+                            <td>{{ w.asv_count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2>Indices preview (first 25 samples)</h2>
+            <div class="table-responsive">
+                {{ indices_table_html | safe }}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const decompData = {{ decomp_json | safe }};
+        const scatterData = {{ scatter_json | safe }};
+        const indicesData = {{ indices_json | safe }};
+        const sensitivityData = {{ sensitivity_json | safe }};
+        const colorMap = {{ color_map_json | safe }};
+        const hasGroup = {{ has_group_json | safe }};
+
+        const decompSpec = {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {"values": decompData},
+            "mark": "bar",
+            "width": "container",
+            "height": 340,
+            "encoding": {
+                "x": {"field": "sample_id", "type": "nominal", "title": "Sample ID",
+                      "sort": {"field": "total_ebi", "order": "descending"}},
+                "y": {"field": "ebi_contribution", "type": "quantitative", "title": "EBI contribution"},
+                "color": {
+                    "field": "group_label",
+                    "type": "nominal",
+                    "title": "ESKAPE group",
+                    "scale": {"domain": Object.keys(colorMap), "range": Object.values(colorMap)}
+                },
+                "tooltip": [
+                    {"field": "sample_id", "title": "Sample"},
+                    {"field": "meta_group", "title": "Group"},
+                    {"field": "group_label", "title": "ESKAPE taxon"},
+                    {"field": "ebi_contribution", "title": "EBI contribution", "format": ".4f"},
+                    {"field": "abundance", "title": "Relative abundance", "format": ".4f"}
+                ]
+            }
+        };
+        vegaEmbed('#ebi-decomp-plot', decompSpec, {"actions": true});
+
+        const scatterSpec = {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {"values": scatterData},
+            "mark": {"type": "circle", "size": 90, "opacity": 0.85},
+            "width": "container",
+            "height": 340,
+            "encoding": {
+                "x": {"field": "eskape_abundance", "type": "quantitative",
+                      "title": "Total ESKAPE relative abundance (sum A_i)"},
+                "y": {"field": "EBI", "type": "quantitative",
+                      "title": "ESKAPE Burden Index (EBI)"},
+                "color": hasGroup
+                    ? {"field": "meta_group", "type": "nominal", "title": "{{ group_column or 'Group' }}"}
+                    : {"field": "qc_eskape_species_fraction", "type": "quantitative",
+                       "title": "Species-resolved fraction", "scale": {"scheme": "viridis", "domain": [0, 1]}},
+                "tooltip": [
+                    {"field": "sample_id", "title": "Sample"},
+                    {"field": "meta_group", "title": "Group"},
+                    {"field": "eskape_abundance", "title": "ESKAPE abundance", "format": ".4f"},
+                    {"field": "EBI", "title": "EBI", "format": ".4f"},
+                    {"field": "EBI_normalized", "title": "EBI normalized", "format": ".4f"},
+                    {"field": "mean_intrinsic_weight", "title": "Mean intrinsic weight", "format": ".2f"},
+                    {"field": "qc_eskape_species_fraction", "title": "Species fraction", "format": ".2f"}
+                ]
+            }
+        };
+        vegaEmbed('#abund-vs-ebi-plot', scatterSpec, {"actions": true});
+
+        const indicesSpec = {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {"values": indicesData},
+            "facet": {"column": {"field": "metric", "type": "nominal", "title": null}},
+            "resolve": {"scale": {"y": "independent"}},
+            "spec": {
+                "width": 220,
+                "height": 280,
+                "layer": [
+                    {
+                        "mark": {"type": "boxplot", "extent": "min-max", "opacity": 0.65},
+                        "encoding": {
+                            "x": {"field": "meta_group", "type": "nominal",
+                                  "title": "{{ group_column or 'All samples' }}"},
+                            "y": {"field": "value", "type": "quantitative", "title": null},
+                            "color": {"field": "meta_group", "type": "nominal", "legend": null}
+                        }
+                    },
+                    {
+                        "mark": {"type": "point", "filled": true, "size": 45, "opacity": 0.8},
+                        "encoding": {
+                            "x": {"field": "meta_group", "type": "nominal"},
+                            "y": {"field": "value", "type": "quantitative"},
+                            "color": {"field": "meta_group", "type": "nominal", "legend": null},
+                            "tooltip": [
+                                {"field": "sample_id", "title": "Sample"},
+                                {"field": "meta_group", "title": "Group"},
+                                {"field": "metric", "title": "Metric"},
+                                {"field": "value", "title": "Value", "format": ".4f"}
+                            ]
+                        }
+                    }
+                ]
+            }
+        };
+        vegaEmbed('#indices-plot', indicesSpec, {"actions": true});
+
+        if (sensitivityData.length > 0) {
+            const sensSpec = {
+                "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+                "data": {"values": sensitivityData},
+                "mark": {"type": "line", "point": true, "opacity": 0.8},
+                "width": "container",
+                "height": 320,
+                "encoding": {
+                    "x": {"field": "w_genus", "type": "quantitative",
+                          "title": "Genus attenuation factor (w_res)"},
+                    "y": {"field": "EBI", "type": "quantitative", "title": "EBI"},
+                    "detail": {"field": "sample_id", "type": "nominal"},
+                    "color": hasGroup
+                        ? {"field": "meta_group", "type": "nominal", "title": "{{ group_column or 'Group' }}"}
+                        : {"field": "sample_id", "type": "nominal", "legend": null},
+                    "tooltip": [
+                        {"field": "sample_id", "title": "Sample"},
+                        {"field": "meta_group", "title": "Group"},
+                        {"field": "w_genus", "title": "w_res", "format": ".2f"},
+                        {"field": "EBI", "title": "EBI", "format": ".4f"}
+                    ]
+                }
+            };
+            vegaEmbed('#sensitivity-plot', sensSpec, {"actions": true});
+        }
+    </script>
+</body>
+</html>

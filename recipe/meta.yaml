@@ -1,0 +1,79 @@
+# conda recipe for q2-eskape (conda-build / bioconda format).
+#
+# qiime2 and q2-types are only published on the QIIME 2 channel
+# (https://packages.qiime2.org), not on conda-forge or bioconda, so this
+# recipe cannot be accepted by either today. Build it for an own channel:
+#
+#   conda build recipe \
+#     -c https://packages.qiime2.org/qiime2/2026.10/qiime2/released \
+#     -c conda-forge -c bioconda
+#   anaconda upload --user labiomics <path to the .conda file>
+#
+# Set Q2E_LOCAL_SOURCE=1 to build from this checkout instead of the tag.
+{% set name = "q2-eskape" %}
+{% set version = "2026.10.0" %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+{% if environ.get("Q2E_LOCAL_SOURCE") %}
+  path: ..
+{% else %}
+  url: https://github.com/LaBiOmicS/q2-eskape/archive/refs/tags/{{ version }}.tar.gz
+  # TODO-AUTHOR: fill in after tagging: curl -sL <url> | sha256sum
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+{% endif %}
+
+build:
+  number: 0
+  noarch: python
+  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
+  run_exports: []
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=64
+  run:
+    - python >=3.10
+    - qiime2 >=2024.10
+    - q2-types >=2024.10
+    - numpy >=1.24
+    - pandas >=1.5
+    - scipy >=1.10
+    - biom-format >=2.1.10
+    - jinja2 >=3.0
+
+test:
+  requires:
+    - pytest
+    - q2cli
+  imports:
+    - q2_eskape
+    - q2_eskape.plugin_setup
+  commands:
+    - qiime dev refresh-cache
+    - qiime eskape --help
+    - pytest -q --pyargs q2_eskape
+
+about:
+  home: https://labiomics.github.io/q2-eskape/
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: QIIME 2 plugin for the ESKAPE Burden Index (EBI) in 16S rRNA amplicon data, weighted by EUCAST intrinsic resistance.
+  description: |
+    Translates 16S rRNA amplicon profiles into the ESKAPE Burden Index:
+    relative abundance of the ESKAPE (or ESKAPEE) groups weighted by the
+    intrinsic resistance of EUCAST Expected Resistant Phenotypes v1.2
+    (through the R AMR package) and attenuated for genus-only resolution.
+    Research use only; it does not detect acquired resistance.
+  doc_url: https://github.com/LaBiOmicS/q2-eskape#readme
+  dev_url: https://github.com/LaBiOmicS/q2-eskape
+
+extra:
+  recipe-maintainers:
+    - TODO-AUTHOR  # GitHub handle

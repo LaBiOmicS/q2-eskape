@@ -1,0 +1,22 @@
+{
+  "title": "q2-eskape: ESKAPE Burden Index (EBI) for 16S rRNA data in QIIME 2",
+  "upload_type": "software",
+  "version": "2026.10.0",
+  "description": "<p>QIIME 2 plugin that translates 16S rRNA amplicon profiles into the ESKAPE Burden Index (EBI): the relative abundance of the six ESKAPE priority groups (optionally ESKAPEE with <i>Escherichia coli</i>), weighted by the intrinsic resistance defined in the EUCAST Expected Resistant Phenotypes v1.2 (through the R AMR package) and attenuated for genus-only taxonomic resolution. Reports species and genus components, a sensitivity analysis of the attenuation factor, per-sample quality control and an offline HTML summary. Research use only: the EBI does not detect acquired resistance.</p>",
+  "creators": [
+    {
+      "name": "LaBiOmicS",
+      "affiliation": "Laboratory of Bioinformatics and Omics Sciences, University of Mogi das Cruzes"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": ["ESKAPE", "QIIME 2", "microbiome", "antimicrobial resistance", "EUCAST", "built environment", "16S rRNA"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/LaBiOmicS/q2-eskape", "relation": "isSupplementTo", "scheme": "url"},
+    {"identifier": "10.1086/533452", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1086/595011", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.1128/CMR.00181-19", "relation": "references", "scheme": "doi"},
+    {"identifier": "10.18637/jss.v104.i03", "relation": "references", "scheme": "doi"}
+  ]
+}
